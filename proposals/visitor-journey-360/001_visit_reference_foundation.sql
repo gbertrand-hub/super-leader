@@ -68,7 +68,7 @@ for each row execute function public.canton_assign_visit_reference();
 drop trigger if exists canton_visit_reference_before_update on public.canton_appointments;
 create trigger canton_visit_reference_before_update
 before update on public.canton_appointments
-for each row when (new.visit_reference is distinct from old.visit_reference)
+for each row when (old.visit_reference is not null and new.visit_reference is distinct from old.visit_reference)
 execute function public.canton_assign_visit_reference();
 
 -- Existing rows: assign stable references based on creation order. Do not change any UUID.
