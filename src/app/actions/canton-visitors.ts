@@ -485,7 +485,7 @@ export async function manageVisitorSiteStaff(f:FormData){
   if(error) fail("Could not remove site staff");
  }else fail("Invalid operation");
  revalidatePath(route);
- redirect("/dashboard/canton-visitors?view=admin&success="+encodeURIComponent("Site staff updated"));
+ redirect("/dashboard/canton-visitors?view=admin&site="+encodeURIComponent(siteId)+"&success="+encodeURIComponent("Site staff updated"));
 }
 
 

@@ -100,7 +100,7 @@ export default async function CantonVisitorPage({searchParams}:{searchParams:Pro
 
  const allowedViews=["dashboard","reception","appointments","commercial","feedback","admin"] as const;
  type CantonView=(typeof allowedViews)[number];
- const requestedView=allowedViews.includes(view as CantonView)?view as CantonView:"dashboard";
+ const requestedView=allowedViews.includes(view as CantonView)?view as CantonView:(isReception&&!isSenior&&!isManager?"reception":"dashboard");
  const activeView:CantonView=requestedView==="admin"&&!isSenior?"dashboard":requestedView==="feedback"&&!(isSenior||isManager)?"dashboard":requestedView==="reception"&&!(isSenior||isManager||isReception)?"dashboard":requestedView;
  const routeByView:Record<CantonView,string>={
   dashboard:"/dashboard/canton-visitors?view=dashboard",
@@ -305,7 +305,7 @@ export default async function CantonVisitorPage({searchParams}:{searchParams:Pro
     {navItems.map(item=><Link key={item.id} href={routeByView[item.id]+"&site="+encodeURIComponent(selectedSiteId)} aria-current={activeView===item.id?"page":undefined} className={"rounded-xl px-4 py-2 text-sm font-semibold transition "+(activeView===item.id?"bg-slate-900 text-white":"bg-slate-50 text-slate-700 hover:bg-slate-100")}>{fr?item.fr:item.en}</Link>)}
    </div>
   </nav>
-  <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">{fr?"Gestion des Visiteurs & Rendez-vous":"Visitor & Appointment Management"}</h1><p className="text-sm text-slate-500">{fr?"Réseau multi-sites · Canton HQ comme point focal":"Multi-site network · Canton HQ as focal point"}</p></div><span className="text-sm text-slate-500">{fr?"TEST · données fictives":"QA · fictitious data"}</span></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">{fr?"Gestion des Visiteurs & Rendez-vous":"Visitor & Appointment Management"}</h1><p className="text-sm text-slate-500">{fr?"Réseau multi-sites · Canton HQ comme point focal":"Multi-site network · Canton HQ as focal point"}</p></div>{process.env.VERCEL_ENV !== "production"&&<span className="text-sm text-slate-500">{fr?"TEST · données fictives":"QA · fictitious data"}</span>}</div>
   <section className="rounded-2xl border bg-white p-4">
    <div className="flex flex-wrap items-center gap-3">
     <div className="text-sm font-semibold text-slate-700">{fr?"Site actif":"Active site"}</div>
@@ -434,6 +434,29 @@ export default async function CantonVisitorPage({searchParams}:{searchParams:Pro
      <span className="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-800">{fr?"Sur place":"On site"}: {count(v=>["arrived","in_progress"].includes(v.status))}</span>
     </div>
    </div>
+   <div className="mt-4 flex flex-wrap gap-2">
+    <Link href={routeByView.appointments+"&site="+encodeURIComponent(selectedSiteId)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">{fr?"Enregistrer / annoncer une visite":"Register / announce a visit"}</Link>
+   </div>
+   <details className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50" data-canton-reception-qr="true">
+    <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-indigo-950">{fr?"QR d’arrivée et d’avis · partager ou imprimer":"Arrival and feedback QR · share or print"}</summary>
+    <div className="space-y-4 border-t border-indigo-200 bg-white p-4">
+     <p className="text-sm text-slate-600">{fr?"Pour un visiteur qui annonce son arrivée par téléphone, partagez uniquement le lien QR d’arrivée. Utilisez l’affiche à la réception pour les visiteurs sans rendez-vous.":"For a caller announcing a visit, share the arrival link. Display the poster at reception for walk-in visitors."}</p>
+     {(sites||[]).filter(qrSite=>qrSite.enabled && (selectedSiteId==="all"||qrSite.visitor_site_id===selectedSiteId)).map(qrSite=>{
+      const arrivalUrl=origin+"/canton-checkin?site="+encodeURIComponent(qrSite.id);
+      const feedbackUrl=origin+"/canton-feedback-qr?site="+encodeURIComponent(qrSite.id);
+      return <div key={qrSite.id} className="rounded-lg border border-slate-200 p-3">
+       <div className="font-semibold text-slate-900">{qrSite.label}</div>
+       {qrSite.street_address&&<p className="mt-1 text-xs text-slate-500">{qrSite.street_address}</p>}
+       <div className="mt-2 flex flex-wrap gap-3 text-sm">
+        <a href={arrivalUrl} target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 underline">{fr?"Ouvrir le formulaire d’arrivée":"Open arrival form"}</a>
+        <a href={feedbackUrl} target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 underline">{fr?"Ouvrir le formulaire d’avis":"Open feedback form"}</a>
+       </div>
+       <CantonQrActions locale={fr?"fr":"en"} label={qrSite.label} arrivalUrl={arrivalUrl} feedbackUrl={feedbackUrl} posterHref={"/dashboard/canton-visitors/qr-poster?site="+encodeURIComponent(qrSite.id)}/>
+      </div>;
+     })}
+     {!(sites||[]).some(qrSite=>qrSite.enabled&&(selectedSiteId==="all"||qrSite.visitor_site_id===selectedSiteId))&&<p className="text-sm text-amber-900">{fr?"Aucun QR actif pour ce bureau. Contactez un administrateur.":"No active QR for this office. Contact an administrator."}</p>}
+    </div>
+   </details>
    <form method="get" action="/dashboard/canton-visitors" className="mt-4 flex flex-col gap-2 rounded-xl bg-slate-50 p-3 sm:flex-row"><input type="hidden" name="view" value="reception"/><input type="hidden" name="site" value={selectedSiteId}/>
     <label className="sr-only" htmlFor="canton-reception-search">{fr?"Rechercher un visiteur":"Search for a visitor"}</label>
     <input id="canton-reception-search" name="q" defaultValue={q} className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-4 text-base" placeholder={fr?"Rechercher : nom, téléphone, email ou responsable…":"Search: name, phone, email or host…"}/>
